@@ -1,0 +1,31 @@
+<strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+
+    <string id="AppName">MCWF27A</string>
+
+    <string id="BackgroundColorTitle">Background Color</string>
+    <string id="ForegroundColorTitle">Foreground Color</string>
+    <string id="PrimaryColorTitle">Primary Color</string>
+    <string id="DataColorTitle">Data Color</string>
+    <string id="MilitaryFormatTitle">Military Format for 24 Hour Time</string>
+    <string id="UseIconsTitle">Use Icons for Metric Labels</string>
+    <string id="LayoutTitle">Layout</string>
+    <string id="LayoutTwoColumn">Two Columns</string>
+    <string id="LayoutRing">Circular Gauges</string>
+    <string id="LayoutHybrid">Digital Hybrid</string>
+
+    <string id="ColorBlack">Black</string>
+    <string id="ColorDarkGray">Dark Gray</string>
+    <string id="ColorLightGray">Light Gray</string>
+    <string id="ColorWhite">White</string>
+    <string id="ColorBlue">Blue</string>
+    <string id="ColorRed">Red</string>
+    <string id="ColorYellow">Yellow</string>
+    <string id="ColorSkyBlue">Sky Blue</string>
+    <string id="ColorAmber">Amber</string>
+    <string id="ColorSoftGray">Soft Gray</string>
+    <string id="HourColorTitle">Hour Color</string>
+    <string id="MinuteColorTitle">Minute Color</string>
+    <string id="DateColorTitle">Date Color</string>
+    <string id="DayColorTitle">Day Color</string>
+
+</strings>
