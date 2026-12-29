@@ -1,0 +1,45 @@
+# Connect IQ build output
+bin/
+*.prg
+*.debug.xml
+*.anki*
+# compiler scratch
+gen/
+internal-mir/
+external-mir/
+
+# Logs / temp
+*.log
+tmp/
+temp/
+.out/
+
+# IDE / editor
+.vscode/ipush/
+.vscode/*.log
+.idea/
+*.swp
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ai
+.junie/
+.lumo/
+doc/reviews/
+
+# ci/cd
+.github/
+!.github/workflows/ci.yaml
+
+
+# secrets
+developer_key
+*.der
+*.pem
+
+# local
+todo.txt
+

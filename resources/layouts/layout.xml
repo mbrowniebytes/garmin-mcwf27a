@@ -1,0 +1,5 @@
+<!-- Intentionally empty: the face is fully custom-drawn in onUpdate.
+     A template Background/TimeLabel here would composite OVER the custom
+     drawing (white circle + static label), hiding it. -->
+<layout id="WatchFace" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+</layout>
