@@ -48,17 +48,21 @@ class MCWF27ALayoutRing extends MCWF27ALayoutBase {
 
         // Primary ring (outer): steps (top-left), battery (top-right).
         var steps = _engine.steps();
-        if (steps != null) {
-            var f = _engine.stepGoal();
-            f = (f != null && f > 0) ? steps * 1.0 / f : 0.0;
-            self.drawOrbitalMetric(dc, (cx - rOuter * 0.50).toNumber(), topY,
-                "steps", self.shortNum(steps), Graphics.COLOR_WHITE, f);
-            self.addHotspot((cx - rOuter * 0.78).toNumber(), topY - 4,
-                (rOuter * 0.56).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
-                new Complications.Id(Complications.COMPLICATION_TYPE_STEPS));
-        }
+        var f = _engine.stepGoal();
+        var stepsF = (f != null && f > 0) ? steps * 1.0 / f : 0.0;
+        var stepsVal = (steps != null) ? self.shortNum(steps) : "-";
+        // atan2 returns radians in [-PI, PI]; convert to degrees and normalize to [0, 360) CW.
+        var stepsAngle = Math.atan2(cy - topY, (cx - rOuter * 0.50).toNumber() - cx) * 180.0 / Math.PI;
+        if (stepsAngle < 0) { stepsAngle += 360.0; }
+        self.drawOrbitalMetric(dc, (cx - rOuter * 0.50).toNumber(), topY, stepsAngle,
+            "steps", stepsVal, Graphics.COLOR_WHITE, stepsF);
+        self.addHotspot((cx - rOuter * 0.78).toNumber(), topY - 4,
+            (rOuter * 0.56).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
+            new Complications.Id(Complications.COMPLICATION_TYPE_STEPS));
         var batt = _engine.batteryPct();
-        self.drawOrbitalMetric(dc, (cx + rOuter * 0.50).toNumber(), topY,
+        var battAngle = Math.atan2(cy - topY, (cx + rOuter * 0.50).toNumber() - cx) * 180.0 / Math.PI;
+        if (battAngle < 0) { battAngle += 360.0; }
+        self.drawOrbitalMetric(dc, (cx + rOuter * 0.50).toNumber(), topY, battAngle,
             "battery", batt + "%", batt <= 15 ? Graphics.COLOR_RED : Graphics.COLOR_WHITE, batt / 100.0);
         self.addHotspot((cx + rOuter * 0.22).toNumber(), topY - 4,
             (rOuter * 0.56).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
@@ -66,44 +70,52 @@ class MCWF27ALayoutRing extends MCWF27ALayoutBase {
 
         // Middle ring: HR upper right, stress lower right.
         var hr = _engine.heartRate();
-        if (hr != null) {
-            MCWF27AStat.ringArc(dc, cx, cy, r2, 30.0, 80.0, (hr - 40) * 1.0 / 140,
-                Graphics.COLOR_RED, segW);
-            self.drawOrbitalMetric(dc, rightX, upperY,
-                "heart", hr + " bpm", Graphics.COLOR_RED, (hr - 40) * 1.0 / 140);
-            self.addHotspot((rightX - rOuter * 0.24).toNumber(), upperY - 4,
-                (rOuter * 0.48).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
-                new Complications.Id(Complications.COMPLICATION_TYPE_HEART_RATE));
-        }
+        var hrF = (hr != null) ? (hr - 40) * 1.0 / 140 : 0.0;
+        var hrVal = (hr != null) ? hr + " bpm" : "-";
+        MCWF27AStat.ringArc(dc, cx, cy, r2, 30.0, 80.0, hrF,
+            Graphics.COLOR_RED, segW);
+        var hrAngle = Math.atan2(cy - upperY, rightX - cx) * 180.0 / Math.PI;
+        if (hrAngle < 0) { hrAngle += 360.0; }
+        self.drawOrbitalMetric(dc, rightX, upperY, hrAngle,
+            "heart", hrVal, Graphics.COLOR_RED, hrF);
+        self.addHotspot((rightX - rOuter * 0.24).toNumber(), upperY - 4,
+            (rOuter * 0.48).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
+            new Complications.Id(Complications.COMPLICATION_TYPE_HEART_RATE));
         var st = _engine.stress();
-        if (st != null) {
-            MCWF27AStat.ringArc(dc, cx, cy, r2, 110.0, 80.0, st / 100.0,
-                Graphics.COLOR_YELLOW, segW);
-            self.drawOrbitalMetric(dc, rightX, lowerY,
-                "stress", st + "", Graphics.COLOR_YELLOW, st / 100.0);
-            self.addHotspot((rightX - rOuter * 0.24).toNumber(), lowerY - 4,
-                (rOuter * 0.48).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
-                new Complications.Id(Complications.COMPLICATION_TYPE_STRESS));
-        }
+        var stF = (st != null) ? st / 100.0 : 0.0;
+        var stVal = (st != null) ? st + "" : "-";
+        MCWF27AStat.ringArc(dc, cx, cy, r2, 110.0, 80.0, stF,
+            Graphics.COLOR_YELLOW, segW);
+        var stAngle = Math.atan2(cy - lowerY, rightX - cx) * 180.0 / Math.PI;
+        if (stAngle < 0) { stAngle += 360.0; }
+        self.drawOrbitalMetric(dc, rightX, lowerY, stAngle,
+            "stress", stVal, Graphics.COLOR_YELLOW, stF);
+        self.addHotspot((rightX - rOuter * 0.24).toNumber(), lowerY - 4,
+            (rOuter * 0.48).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
+            new Complications.Id(Complications.COMPLICATION_TYPE_STRESS));
 
         // Inner ring: respiration upper left, body battery lower left.
         var bb = _engine.bodyBattery();
-        if (bb != null) {
-            MCWF27AStat.ringArc(dc, cx, cy, r3, 240.0, 100.0, bb / 100.0,
-                Graphics.COLOR_GREEN, segW);
-            self.drawOrbitalMetric(dc, leftX, lowerY,
-                "battery", bb + "", Graphics.COLOR_GREEN, bb / 100.0);
-            self.addHotspot((leftX - rOuter * 0.24).toNumber(), lowerY - 4,
-                (rOuter * 0.48).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
-                new Complications.Id(Complications.COMPLICATION_TYPE_BODY_BATTERY));
-        }
+        var bbF = (bb != null) ? bb / 100.0 : 0.0;
+        var bbVal = (bb != null) ? bb + "" : "-";
+        MCWF27AStat.ringArc(dc, cx, cy, r3, 240.0, 100.0, bbF,
+            Graphics.COLOR_GREEN, segW);
+        var bbAngle = Math.atan2(cy - lowerY, leftX - cx) * 180.0 / Math.PI;
+        if (bbAngle < 0) { bbAngle += 360.0; }
+        self.drawOrbitalMetric(dc, leftX, lowerY, bbAngle,
+            "battery", bbVal, Graphics.COLOR_GREEN, bbF);
+        self.addHotspot((leftX - rOuter * 0.24).toNumber(), lowerY - 4,
+            (rOuter * 0.48).toNumber(), labelH + dc.getFontHeight(Graphics.FONT_TINY) + 8,
+            new Complications.Id(Complications.COMPLICATION_TYPE_BODY_BATTERY));
         var rr = _engine.respiration();
-        if (rr != null) {
-            MCWF27AStat.ringArc(dc, cx, cy, r3, 340.0, 80.0, rr / 30.0,
-                Graphics.COLOR_ORANGE, segW);
-            self.drawOrbitalMetric(dc, leftX, upperY,
-                "resp", rr + "/m", Graphics.COLOR_ORANGE, rr / 30.0);
-        }
+        var rrF = (rr != null) ? rr / 30.0 : 0.0;
+        var rrVal = (rr != null) ? rr + "/m" : "-";
+        MCWF27AStat.ringArc(dc, cx, cy, r3, 340.0, 80.0, rrF,
+            Graphics.COLOR_ORANGE, segW);
+        var rrAngle = Math.atan2(cy - upperY, leftX - cx) * 180.0 / Math.PI;
+        if (rrAngle < 0) { rrAngle += 360.0; }
+        self.drawOrbitalMetric(dc, leftX, upperY, rrAngle,
+            "resp", rrVal, Graphics.COLOR_ORANGE, rrF);
 
         // Center block: the date and time remain dominant, but no longer crowd
         // the perimeter widgets.
@@ -128,9 +140,12 @@ class MCWF27ALayoutRing extends MCWF27ALayoutBase {
 
     }
 
-    //! Draw one compact icon/value pair plus a small arc graph.
+    //! Draw one compact icon/value pair plus a semi-circle arc graph oriented
+    //! to face outward from the watch center. facingAngle is in degrees (0 at
+    //! 3 o'clock, increasing clockwise — Connect IQ convention).
     private function drawOrbitalMetric(dc as Dc, x as Number, y as Number,
-            kind as String, value as String, color as Number, fraction as Float) as Void {
+            facingAngle as Float, kind as String, value as String, color as Number,
+            fraction as Float) as Void {
         var cx = x.toNumber();
         var iconSize = 20;
         var pct = (fraction * 100.0).toNumber();
@@ -138,8 +153,9 @@ class MCWF27ALayoutRing extends MCWF27ALayoutBase {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, y + iconSize + 2, Graphics.FONT_TINY, value,
             Graphics.TEXT_JUSTIFY_CENTER);
-        MCWF27AStat.ringArc(dc, cx, y + iconSize + dc.getFontHeight(Graphics.FONT_TINY) + 12,
-            12, 220.0, 100.0, fraction, color, 2);
+        MCWF27AStat.semiCircleGraph(dc, cx,
+            y + iconSize + dc.getFontHeight(Graphics.FONT_TINY) + 12,
+            12, facingAngle, fraction, color, 2);
     }
 
     //! Compact number for tight perimeter labels.

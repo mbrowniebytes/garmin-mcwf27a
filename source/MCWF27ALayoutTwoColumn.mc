@@ -62,14 +62,20 @@ class MCWF27ALayoutTwoColumn extends MCWF27ALayoutBase {
         var shown = _engine.steps();
         if (shown != null) {
             items[0].put(:value, self.shortNum(shown));
-            var g = _engine.stepGoal();
-            if (g != null && g > 0) {
-                items[0].put(:fraction, shown * 1.0 / g);
-            }
+        } else {
+            items[0].put(:value, "-");
+        }
+        var g = _engine.stepGoal();
+        if (g != null && g > 0 && shown != null) {
+            items[0].put(:fraction, shown * 1.0 / g);
         }
         var hr = _engine.heartRate();
         if (hr != null) {
             items[1].put(:value, hr + " bpm");
+        } else {
+            items[1].put(:value, "-");
+        }
+        if (hr != null) {
             items[1].put(:fraction, (hr - 40) * 1.0 / 140);
         }
         var batt = _engine.batteryPct();
@@ -78,17 +84,29 @@ class MCWF27ALayoutTwoColumn extends MCWF27ALayoutBase {
         var rr = _engine.respiration();
         if (rr != null) {
             items[2].put(:value, rr.toString());
+        } else {
+            items[2].put(:value, "-");
+        }
+        if (rr != null) {
             items[2].put(:fraction, rr / 30.0);
         }
 
         var st = _engine.stress();
         if (st != null) {
             extra[0].put(:value, st.toString());
+        } else {
+            extra[0].put(:value, "-");
+        }
+        if (st != null) {
             extra[0].put(:fraction, st / 100.0);
         }
         var bb = _engine.bodyBattery();
         if (bb != null) {
             extra[1].put(:value, bb.toString());
+        } else {
+            extra[1].put(:value, "-");
+        }
+        if (bb != null) {
             extra[1].put(:fraction, bb / 100.0);
         }
 
@@ -221,6 +239,26 @@ class MCWF27ALayoutBase {
         _engine = engine;
     }
 
+    //! Parse a color value from either a Number or a hex String ("0x55AA55").
+    //! Falls back to a sensible default rather than white.
+    private function parseColor(value, defaultColor as Number) as Number {
+        if (value instanceof Lang.Number) {
+            return value;
+        }
+        if (value instanceof Lang.String) {
+            var s = value.toString();
+            var prefix = s.substring(0, 2);
+            if (prefix.equals("0x") || prefix.equals("0X")) {
+                try {
+                    return s.toNumberWithBase(16);
+                } catch (e instanceof Toybox.Lang.Exception) {
+                    // parse failed — fall through to default
+                }
+            }
+        }
+        return defaultColor;
+    }
+
     hidden var _accent = null;
 
     function accent() as Number {
@@ -236,32 +274,38 @@ class MCWF27ALayoutBase {
             return value;
         }
         value = Application.Properties.getValue("ForegroundColor");
-        return value instanceof Lang.Number ? value : Graphics.COLOR_WHITE;
+        return self.parseColor(value, Graphics.COLOR_WHITE);
     }
 
     function data() as Number {
         var value = Application.Properties.getValue("DataColor");
-        return value instanceof Lang.Number ? value : Graphics.COLOR_WHITE;
+        return self.parseColor(value, 0xAAFFAA);
     }
 
     function hourColor() as Number {
         var value = Application.Properties.getValue("HourColor");
-        return value instanceof Lang.Number ? value : Graphics.COLOR_WHITE;
+        return self.parseColor(value, Graphics.COLOR_WHITE);
     }
 
     function minuteColor() as Number {
         var value = Application.Properties.getValue("MinuteColor");
-        return value instanceof Lang.Number ? value : Graphics.COLOR_BLUE;
+        return self.parseColor(value, Graphics.COLOR_BLUE);
     }
 
     function dateColor() as Number {
         var value = Application.Properties.getValue("DateColor");
-        return value instanceof Lang.Number ? value : Graphics.COLOR_YELLOW;
+        return self.parseColor(value, 0xFFAA55);
     }
 
     function dayColor() as Number {
         var value = Application.Properties.getValue("DayColor");
-        return value instanceof Lang.Number ? value : Graphics.COLOR_BLUE;
+        return self.parseColor(value, 0x55AAFF);
+    }
+
+    //! Accent color from the "AccentColor" setting.
+    function accentColor() as Number {
+        var value = Application.Properties.getValue("AccentColor");
+        return self.parseColor(value, 0x55AAFF);
     }
 
     //! Whether metric rows show icon glyphs (setting) or text labels.
@@ -433,6 +477,9 @@ class MCWF27ALayoutBase {
             item as Dictionary, color as Number) as Void {
         var label = item.get(:label) as String;
         var value = item.get(:value) as String or Null;
+        if (value == null) {
+            value = "-";
+        }
         var fracObj = 0.0f;
         var raw = item.get(:fraction);
         if (raw instanceof Float) {

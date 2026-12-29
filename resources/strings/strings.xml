@@ -13,6 +13,18 @@
     <string id="LayoutRing">Circular Gauges</string>
     <string id="LayoutHybrid">Digital Hybrid</string>
 
+    <string id="DataTitle">Metrics to Show</string>
+    <string id="AccentColorTitle">Accent Color</string>
+    <string id="DataAll">All Metrics</string>
+    <string id="DataSteps">Steps</string>
+    <string id="DataBattery">Battery</string>
+    <string id="DataStepsBattery">Steps and Battery</string>
+    <string id="DataHeart">Heart Rate</string>
+    <string id="DataStress">Stress</string>
+    <string id="DataHeartStress">Heart and Stress</string>
+    <string id="DataBodyBattery">Body Battery</string>
+    <string id="DataCompass">Compass</string>
+
     <string id="ColorBlack">Black</string>
     <string id="ColorDarkGray">Dark Gray</string>
     <string id="ColorLightGray">Light Gray</string>
@@ -23,9 +35,14 @@
     <string id="ColorSkyBlue">Sky Blue</string>
     <string id="ColorAmber">Amber</string>
     <string id="ColorSoftGray">Soft Gray</string>
+    <string id="ColorSoftGreen">Soft Green</string>
+    <string id="ColorSoftOrange">Soft Orange</string>
+    <string id="ColorSoftPurple">Soft Purple</string>
     <string id="HourColorTitle">Hour Color</string>
     <string id="MinuteColorTitle">Minute Color</string>
     <string id="DateColorTitle">Date Color</string>
     <string id="DayColorTitle">Day Color</string>
+    <string id="OnWristSettingsTitle">Watch Face Settings</string>
+    <string id="SettingsTapPrompt">Tap to edit settings</string>
 
 </strings>

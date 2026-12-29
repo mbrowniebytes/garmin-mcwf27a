@@ -7,14 +7,53 @@ import Toybox.System;
 
 //! Layout 2 - "Digital hybrid": a compact split digital time with a
 //! screenshot-inspired minute tick ring and data widgets around the dial.
+//! Metrics use the "DataColor" setting; major minute ticks use "AccentColor".
 class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
+
+    hidden var _showAll = true;
+    hidden var _showStepsBat = false;
+    hidden var _showHeartStress = false;
+    hidden var _showBodyBat = false;
+    hidden var _showCompass = false;
 
     function initialize(engine) {
         MCWF27ALayoutBase.initialize(engine);
+        self.refreshDataConfig();
+    }
+
+    //! Read the "Data" setting and cache which metrics to show.
+    private function refreshDataConfig() as Void {
+        var dataSetting = Application.Properties.getValue("Data");
+        _showAll = (dataSetting instanceof Lang.Number) ? dataSetting == 0 : true;
+        _showStepsBat = (dataSetting instanceof Lang.Number) ? dataSetting == 1 : false;
+        _showHeartStress = (dataSetting instanceof Lang.Number) ? dataSetting == 2 : false;
+        _showBodyBat = (dataSetting instanceof Lang.Number) ? dataSetting == 3 : false;
+        _showCompass = (dataSetting instanceof Lang.Number) ? dataSetting == 4 : false;
+    }
+
+    //! Should this metric kind be shown given the current Data setting?
+    private function shouldShow(kind as String) as Boolean {
+        if (_showAll) {
+            return true;
+        }
+        if (_showStepsBat) {
+            return "steps".equals(kind) || "battery".equals(kind);
+        }
+        if (_showHeartStress) {
+            return "heart".equals(kind) || "stress".equals(kind);
+        }
+        if (_showBodyBat) {
+            return "body".equals(kind);
+        }
+        if (_showCompass) {
+            return "compass".equals(kind);
+        }
+        return false;
     }
 
     function draw(dc as Dc, sleepMode as Boolean) as Void {
         self.clearHotspots();
+        self.refreshDataConfig(); // re-read on each update so settings changes apply
 
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -47,85 +86,135 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
         var minuteText = _engine.minuteStr();
         var timeFont = w >= 300 ? Graphics.FONT_NUMBER_THAI_HOT : Graphics.FONT_NUMBER_MEDIUM;
         dc.setColor(self.hourColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy - (128 * scale).toNumber(), timeFont, hourText, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, cy - (115 * scale).toNumber(), timeFont, hourText, Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(self.minuteColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy - (24 * scale).toNumber(), timeFont, minuteText, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, cy - (15 * scale).toNumber(), timeFont, minuteText, Graphics.TEXT_JUSTIFY_CENTER);
 
         // Widget ring: placed inside the minute ring, close to it, and never
         // crossing the outer tick circle.
-        var widgetR = (outerR * 0.76).toNumber();
-        var widgetSize = (54 * scale).toNumber();
-        var widgetH = (58 * scale).toNumber();
+        var widgetR = (outerR * 0.74).toNumber();
+        var widgetSize = (60 * scale).toNumber(); // increased for larger widgets
+        var widgetH = (62 * scale).toNumber();
+
         var steps = _engine.steps();
-        if (steps != null) {
-            var goal = _engine.stepGoal();
-            var fraction = (goal != null && goal > 0) ? steps * 1.0 / goal : 0.0;
-            var wx = cx + (widgetR * Math.cos(220.0 * Math.PI / 180.0)).toNumber();
-            var wy = cy + (widgetR * Math.sin(220.0 * Math.PI / 180.0)).toNumber();
-            self.drawWidget(dc, wx, wy, "steps", self.shortNum(steps),
-                self.data(), fraction);
-            self.addHotspot(wx - widgetSize / 2, wy - widgetH / 2, widgetSize, widgetH,
+        var goal = _engine.stepGoal();
+        var stepsFraction = (goal != null && goal > 0) ? steps * 1.0 / goal : 0.0;
+        var stepsX = cx + (widgetR * Math.cos(220.0 * Math.PI / 180.0)).toNumber();
+        stepsX += 0;
+        var stepsY = cy + (widgetR * Math.sin(220.0 * Math.PI / 180.0)).toNumber();
+        stepsY -= 0;
+        var stepsVal = (steps != null) ? self.shortNum(steps) : "-";
+        var stepsAngle = Math.atan2(cy - stepsY, stepsX - cx) * 180.0 / Math.PI;
+        if (self.shouldShow("steps")) {
+            self.drawWidget(dc, stepsX, stepsY, "steps", stepsVal,
+                self.data(), stepsFraction);
+            // Semi-circle graph facing outward from watch center
+            MCWF27AStat.semiCircleGraph(dc, stepsX, stepsY + 5, (widgetSize * 0.7).toNumber(),
+                stepsAngle, stepsFraction, self.data(), 2);
+            self.addHotspot(stepsX - widgetSize / 2, stepsY - widgetH / 2, widgetSize, widgetH,
                 new Complications.Id(Complications.COMPLICATION_TYPE_STEPS));
         }
 
         var batt = _engine.batteryPct();
         var battColor = batt <= 15 ? Graphics.COLOR_RED : self.data();
         var battX = cx + (widgetR * Math.cos(320.0 * Math.PI / 180.0)).toNumber();
+        battX -= 0;
         var battY = cy + (widgetR * Math.sin(320.0 * Math.PI / 180.0)).toNumber();
-        self.drawWidget(dc, battX, battY, "battery", batt + "%",
-            battColor, batt / 100.0);
-        self.addHotspot(battX - widgetSize / 2, battY - widgetH / 2, widgetSize, widgetH,
-            new Complications.Id(Complications.COMPLICATION_TYPE_BATTERY));
+        battY -= 0;
+        var battAngle = Math.atan2(cy - battY, battX - cx) * 180.0 / Math.PI;
+        if (self.shouldShow("battery")) {
+            self.drawWidget(dc, battX, battY, "battery", batt + "%",
+                battColor, batt / 100.0);
+            // Semi-circle graph facing outward from watch center
+            MCWF27AStat.semiCircleGraph(dc, battX, battY + 5, (widgetSize * 0.7).toNumber(),
+                battAngle, batt / 100.0, battColor, 2);
+            self.addHotspot(battX - widgetSize / 2, battY - widgetH / 2, widgetSize, widgetH,
+                new Complications.Id(Complications.COMPLICATION_TYPE_BATTERY));
+        }
 
         var hr = _engine.heartRate();
-        if (hr != null) {
-            var hrX = cx + (widgetR * Math.cos(185.0 * Math.PI / 180.0)).toNumber();
-            var hrY = cy + (widgetR * Math.sin(185.0 * Math.PI / 180.0)).toNumber();
-            self.drawWidget(dc, hrX, hrY, "heart", hr + "", self.data(),
-                (hr - 40) * 1.0 / 140);
+        var hrX = cx + (widgetR * Math.cos(185.0 * Math.PI / 180.0)).toNumber();
+        hrX += 0;
+        var hrY = cy + (widgetR * Math.sin(185.0 * Math.PI / 180.0)).toNumber();
+        hrY -= 0;
+        var hrVal = (hr != null) ? hr.toString() : "-";
+        var hrFraction = (hr != null) ? (hr - 40) * 1.0 / 140 : 0.0;
+        var hrAngle = Math.atan2(cy - hrY, hrX - cx) * 180.0 / Math.PI;
+        if (self.shouldShow("heart")) {
+            self.drawWidget(dc, hrX, hrY, "heart", hrVal, self.data(), hrFraction);
+            // Semi-circle graph facing outward from watch center
+            MCWF27AStat.semiCircleGraph(dc, hrX, hrY + 10, (widgetSize * 0.7).toNumber(),
+                hrAngle, hrFraction, self.data(), 2);
             self.addHotspot(hrX - widgetSize / 2, hrY - widgetH / 2, widgetSize, widgetH,
                 new Complications.Id(Complications.COMPLICATION_TYPE_HEART_RATE));
         }
 
         var st = _engine.stress();
-        if (st != null) {
-            var stX = cx + (widgetR * Math.cos(355.0 * Math.PI / 180.0)).toNumber();
-            var stY = cy + (widgetR * Math.sin(355.0 * Math.PI / 180.0)).toNumber();
-            self.drawWidget(dc, stX, stY, "stress", st + "", self.data(),
-                st / 100.0);
+        var stX = cx + (widgetR * Math.cos(357.0 * Math.PI / 180.0)).toNumber();
+        stX -= 0;
+        var stY = cy + (widgetR * Math.sin(357.0 * Math.PI / 180.0)).toNumber();
+        stY -= 0;
+        var stVal = (st != null) ? st + "" : "-";
+        var stFraction = (st != null) ? st / 100.0 : 0.0;
+        var stAngle = Math.atan2(cy - stY, stX - cx) * 180.0 / Math.PI;
+        if (self.shouldShow("stress")) {
+            self.drawWidget(dc, stX, stY, "stress", stVal, self.data(), stFraction);
+            // Semi-circle graph facing outward from watch center
+            MCWF27AStat.semiCircleGraph(dc, stX, stY + 5, (widgetSize * 0.7).toNumber(),
+                stAngle, stFraction, self.data(), 2);
             self.addHotspot(stX - widgetSize / 2, stY - widgetH / 2, widgetSize, widgetH,
                 new Complications.Id(Complications.COMPLICATION_TYPE_STRESS));
         }
 
         var bb = _engine.bodyBattery();
-        if (bb != null) {
-            var bbX = cx + (widgetR * Math.cos(145.0 * Math.PI / 180.0)).toNumber();
-            var bbY = cy + (widgetR * Math.sin(145.0 * Math.PI / 180.0)).toNumber();
-            self.drawWidget(dc, bbX, bbY, "body", bb + "%", self.data(),
-                bb / 100.0);
+        var bbX = cx + (widgetR * Math.cos(145.0 * Math.PI / 180.0)).toNumber();
+        bbX += 0;
+        var bbY = cy + (widgetR * Math.sin(145.0 * Math.PI / 180.0)).toNumber();
+        bbY -= 0;
+        var bbVal = (bb != null) ? bb + "%" : "-";
+        var bbFraction = (bb != null) ? bb / 100.0 : 0.0;
+        var bbAngle = Math.atan2(cy - bbY, bbX - cx) * 180.0 / Math.PI;
+        if (self.shouldShow("body")) {
+            self.drawWidget(dc, bbX, bbY, "body", bbVal, self.data(), bbFraction);
+            // Semi-circle graph facing outward from watch center
+            MCWF27AStat.semiCircleGraph(dc, bbX, bbY + 5, (widgetSize * 0.7).toNumber(),
+                bbAngle, bbFraction, self.data(), 2);
             self.addHotspot(bbX - widgetSize / 2, bbY - widgetH / 2, widgetSize, widgetH,
                 new Complications.Id(Complications.COMPLICATION_TYPE_BODY_BATTERY));
         }
 
         var rr = _engine.respiration();
-        if (rr != null) {
-            var rrX = cx + (widgetR * Math.cos(35.0 * Math.PI / 180.0)).toNumber();
-            var rrY = cy + (widgetR * Math.sin(35.0 * Math.PI / 180.0)).toNumber();
-            self.drawWidget(dc, rrX, rrY, "resp", rr.toString(), self.data(),
-                rr / 30.0);
+        var rrX = cx + (widgetR * Math.cos(35.0 * Math.PI / 180.0)).toNumber();
+        rrX -= 0;
+        var rrY = cy + (widgetR * Math.sin(35.0 * Math.PI / 180.0)).toNumber();
+        rrY -= 0;
+        var rrVal = (rr != null) ? rr.toString() : "-";
+        var rrFraction = (rr != null) ? rr / 30.0 : 0.0;
+        var rrAngle = Math.atan2(cy - rrY, rrX - cx) * 180.0 / Math.PI;
+        if (self.shouldShow("resp")) {
+            self.drawWidget(dc, rrX, rrY, "resp", rrVal, self.data(), rrFraction);
+            // Semi-circle graph facing outward from watch center
+            MCWF27AStat.semiCircleGraph(dc, rrX, rrY + 5, (widgetSize * 0.7).toNumber(),
+                rrAngle, rrFraction, self.data(), 2);
         }
 
         var heading = _engine.heading();
-        if (heading != null) {
-            var compassY = cy + (widgetR * 0.70).toNumber();
-            self.drawWidget(dc, cx, compassY, "compass", heading + " deg",
-                self.primary(), heading / 360.0);
+        var compassY = cy + (outerR - widgetSize).toNumber();
+        compassY -= 3;
+        var headingVal = (heading != null) ? heading.toString() : "-";
+        var headingFraction = (heading != null) ? heading / 360.0 : 0.0;
+        if (self.shouldShow("compass")) {
+            self.drawWidget(dc, cx, compassY, "compass", headingVal, self.data(), headingFraction);
+            // Circle graph around compass widget
+            // MCWF27AStat.circleGraph(dc, cx, compassY + 5, (widgetSize * 0.7).toNumber(),
+            //     headingFraction, self.primary(), 2);
         }
     }
 
     //! 60 evenly spaced ticks, with longer marks at five-minute intervals.
     private function drawMinuteTicks(dc as Dc, cx as Number, cy as Number, outerR as Number) as Void {
         var twoPi = Math.PI * 2.0;
+        var majorTickColor = self.accentColor();
         for (var i = 0; i < 60; ++i) {
             var angle = (i * 1.0 / 60.0) * twoPi - Math.PI / 2.0;
             var innerR = (i % 5 == 0) ? outerR - 16 : outerR - 8;
@@ -133,7 +222,7 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
             var y1 = cy + (outerR * Math.sin(angle)).toNumber();
             var x2 = cx + (innerR * Math.cos(angle)).toNumber();
             var y2 = cy + (innerR * Math.sin(angle)).toNumber();
-            dc.setColor(i % 5 == 0 ? Graphics.COLOR_LT_GRAY : MCWF27AStat.COLOR_DIM,
+            dc.setColor(i % 5 == 0 ? majorTickColor : MCWF27AStat.COLOR_DIM,
                 Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(i % 5 == 0 ? 3 : 1);
             dc.drawLine(x1, y1, x2, y2);
@@ -144,7 +233,7 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
     //! Live dots mark hour, minute and second on the outer minute ring.
     private function drawTimeDots(dc as Dc, cx as Number, cy as Number, outerR as Number) as Void {
         var clock = System.getClockTime();
-        var dotR = outerR - 20;
+        var dotR = outerR - 5;
         var twoPi = Math.PI * 2.0;
 
         var minuteAngle = (clock.min * 1.0 / 60.0) * twoPi - Math.PI / 2.0;

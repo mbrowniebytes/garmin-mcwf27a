@@ -1,103 +1,47 @@
 # MCWF27A
 
-A custom watch face for the **Garmin vivoactive 6**, written in [Monkey C](https://developer.garmin.com/connect-iq/monkey-c/) using the Connect IQ SDK.
+_**app is not under active development**_
 
+A custom Garmin vivoactive 6 watch face written in [Monkey C](https://developer.garmin.com/connect-iq/monkey-c/) with the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/).
 
-## Current state
+## Features
 
-- Multi-layout watch face (`source/MCWF27AView.mc`), drawn entirely in code (resolution independent, no layout XML).
-- **Three layouts**, selectable via the "Layout" setting in Garmin Connect:
-  1. **Two Columns** – large time and date above two curved columns of larger metric bars: steps, heart rate, stress, respiration, body battery, and battery.
-  2. **Circular Gauges** – large centered time/day, with orbiting arcs for steps, battery, heart rate, stress, body battery, and respiration.
-  3. **Digital Hybrid** – split digital time inside a minute-tick ring, with compact icon/value widgets around the dial.
-- Metrics: time (12/24 h), day name/number, steps (vs. goal), heart rate, battery, stress, respiration, and body battery.
-- Dimmed low-power render (`System.getDisplayMode()`); sleep mode shows only hour/minute/day.
-- Layout, primary, data, hour, minute, date, and day colors can be changed from the watch-face settings screen.
-- Data access isolated in `MCWF27AEngine` (cached once per update); drawing helpers in `MCWF27AStat`.
-- Colors configurable via Connect IQ settings; body battery needs `SensorHistory`, compass heading needs `Positioning`, and the watchface uses `ComplicationSubscriber` for hold-to-launch actions. These permissions are declared in the manifest.
+- Three layouts: Two Columns with metric bars, Circular Gauges with orbiting metric arcs, and Digital Hybrid with split digital time, a minute ring, and configurable metric widgets.
+- Time, date, steps, heart rate, battery, stress, respiration, body battery, and compass; unavailable readings use a placeholder.
+- Separate settings for Date, Day, Hour, and Minute colors, plus Accent Color and Data Color for Digital Hybrid.
+- Simplified, dimmed display in low-power sleep mode.
 
-## Requirements
+## Settings
 
-- [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) (with supported devices downloaded via the SDK Manager)
-- [VS Code](https://code.visualstudio.com/) with the **Connect IQ** extension (recommended), or the `monkeyc` / `monkeydo` CLI tools
-- A vivoactive 6 device (physical or [simulator](https://developer.garmin.com/connect-iq/developer-tools/))
+Open the watch’s **Watch Face** options for MCWF27A and choose **Settings**. If the face is active, return to its options first. The on-wrist launcher shows **Tap to edit settings**; tap or press Select/Menu to open the menu. Use the watch’s Back control to return to the face options, then choose **Apply** to activate the face. **Apply** and **Delete** are face-picker actions, not settings. If necessary, look under **Edit → Settings**.
 
-## Project layout
+The on-wrist menu for sideloaded builds cycles through:
 
-```
-manifest.xml          App metadata: id, type, targets, permissions, languages
-monkey.jungle         Build configuration (SDK paths, per-device resource overrides)
-source/               Monkey C source
-  *App.mc             App entry point (getInitialView)
-  *View.mc            WatchFace class: onLayout/onUpdate/onEnterSleep...
-  *Background.mc      Background service (part of template; unused so far)
-resources/
-  drawables/          Images, fonts, launcher icon
-  layouts/            Drawable layouts (WatchFace layout with TimeLabel)
-  settings/           Properties/Settings XML (color, 24h format, icon/text labels)
-  strings/            Localized strings
-bin/                  Build output
-../sdk-docs/           Local copy of the Connect IQ 9.3.1 docs (samples in ../sdk-samples)
-```
+- **Accent Color** — colors Digital Hybrid’s major outer minute-ring marks; default White.
+- **Data Color** — colors Digital Hybrid metric widgets and graphs; default Soft Green.
+- **Layout** — Two Columns, Circular Gauges, or Digital Hybrid.
+- **Metrics to Show** — All Metrics (default), Steps & Battery, Heart & Stress, Body Battery, or Compass.
 
-Note: keep any `.mc` files you don't want compiled **outside the project root** — monkeyc sweeps the whole tree. Sample apps and the docs copy live in `../sdk-samples/` and `../sdk-docs/` for that reason.
+Device issue: changing Accent Color or Data Color has been observed not to produce the expected visible update. This is an observed device issue, not intended behavior or a verified result across devices; the app still requests a redraw after a selection.
 
-Simulator note: emulator buttons only respond when the simulator window has focus (click inside it first); keyboard: arrows = UP/DOWN, Enter = START, Esc = BACK, L = LIGHT. Vivoactive6 is a touch-only device on hardware.
+Date, Day, Hour, and Minute colors remain independent settings. Their defaults are Amber, Sky Blue, White, and Blue. Connect IQ phone-side settings may not be available for sideloaded builds without a store record; use the watch’s settings menu. The on-wrist menu is included in the installed app and does not require a companion `.prg` file.
 
-## Build & run
+## Development
 
-From VS Code (Connect IQ extension):
+Use the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) with the supported device definitions, and optionally [VS Code](https://code.visualstudio.com/) with the Connect IQ extension. In VS Code, use **Monkey C: Build for Device** to build or **Monkey C: Run Product** to launch the simulator for `vivoactive6`. See the [development guide](doc/development.md) for platform-neutral build and validation guidance.
 
-- **Build**: `Monkey C: Build for Device` (or Run/F5, which builds + launches the simulator)
-- **Run in simulator**: `Monkey C: Run Product` → pick `vivoactive6`
-- **Lint/verify**: `Monkey C: Verify Source` / build output shows errors
+## Install on the watch
 
-From the CLI:
+For USB sideloading, build a fresh `.prg` for the physical `vivoactive6` target, connect the watch using a USB data cable, and copy the build to `GARMIN\APPS\GARMINMCWF27A.PRG` on the watch. Safely eject the drive; after verification, find the face under **Watch Face → Connect IQ**. To update it, replace the existing file with the new build.
 
-```sh
-# build (adjust path to your SDK bin and developer key)
-monkeyc -w -y <PATH_TO_developer_key_key> -z manifest.xml \
-  -f monkey.jungle -o bin/vivoactive6.prg -d vivoactive6
+The app must be signed with the developer key registered on the watch; keep developer keys private and out of version control. The Connect IQ extension can also deploy to a paired device or transfer the build to the simulator. Once installed, open the face’s **Settings** option to change on-wrist settings.
 
-# run in simulator
-monkeydo bin/vivoactive6.prg vivoactive6
-```
+## Project structure
 
-A personal **developer key** (`developer_key.der`) is required to build; put its path in `monkey.jungle` (`base.sdkPath` / project settings) or pass `-y`.
+- `source/` — Monkey C application and watch-face code.
+- `resources/` — settings, strings, layouts, and drawables.
+- `manifest.xml` — app metadata, targets, permissions, and languages.
+- `monkey.jungle` — Connect IQ project and compiler configuration.
+- [`doc/development.md`](doc/development.md) — development and build guidance.
 
-The output `.prg` is what gets sideloaded to the watch (see below).
-
-## Installing on the watch
-
-No app store submission or Garmin Express is needed for sideloading your own build.
-
-**USB sideload (simplest)**
-
-1. Build for the watch model (`-d vivoactive6`) — the output `.prg` is what you install.
-2. Connect the watch with the USB **data** cable (not a charge-only one); it mounts as a drive.
-3. Copy the `.prg` to `GARMIN\APPS\GARMINMCWF27A.PRG` on the watch (file name = app `id` from `manifest.xml`).
-4. Safely eject the drive. The watch shows **Verifying Connect IQ Apps**; pick the face under **Watch Face → Connect IQ**.
-   - The `.prg` must be signed with the same developer key the watch was set up with (`-y`); otherwise it is rejected with an invalid-signature error.
-   - Updating: delete the old `GARMINMCWF27A.PRG` on the watch and copy the new one.
-   - Settings (color, icons, 24 h, layout) are changed on the watch itself under **Settings → Apps → Garmin MCWF27A**, not in Garmin Connect.
-
-**Wireless developer deploy**
-
-```sh
-monkeydo out.prg vivoactive6
-```
-
-Pushes the `.prg` over Bluetooth when the watch is paired with the machine's phone/companion and in developer mode with your developer key installed.
-
-**VS Code / emulator**
-
-- `Monkey C: Build for Device` → the extension can deploy to a paired device or transfer to the simulator (`File → Transfer to Device` in the simulator).
-
-Published via Connect IQ Store (`monkeyc` package → developer dashboard → review), or copy the `.prg` to your watch `GARMIN\APPS`
-
-
-
-## Notes
-
-- vivoactive 6 screen: AMOLED, 390×390 (check `dc.getWidth()/getHeight()` at runtime; keep layout resolution-independent).
-- Respect low-power mode: heavy redraws belong in `onUpdate` while awake; sleep updates should be minimal (minute-tick only).
+Keep layouts resolution-independent by using runtime display dimensions. The vivoactive 6 has a 390×390 AMOLED display; simulator controls respond when the simulator window has focus, while the physical device is touch-operated.
