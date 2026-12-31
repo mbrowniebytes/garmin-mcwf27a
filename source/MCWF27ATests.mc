@@ -33,6 +33,10 @@ class MCWF27ATests {
             logger.error("12h: 0 should be 12");
             ok = false;
         }
+        if (MCWF27AUtil.formatHourValue(12, false).equals("12") == false) {
+            logger.error("12h: 12 should be 12");
+            ok = false;
+        }
         if (MCWF27AUtil.formatHourValue(13, false).equals("01") == false) {
             logger.error("12h: 13 should be 01");
             ok = false;

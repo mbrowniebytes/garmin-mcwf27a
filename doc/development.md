@@ -2,25 +2,53 @@
 
 ## Tooling
 
-Install the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/) and the device definitions you need. [VS Code](https://code.visualstudio.com/) with the Connect IQ extension provides project build, source verification, and simulator commands without requiring project-specific setup instructions here.
+Install Connect IQ SDK 9.3.1 and the `vivoactive6` device definitions from the [Connect IQ SDK page](https://developer.garmin.com/connect-iq/sdk/). The commands below use Windows PowerShell from the repository root. Add the SDK `bin` directory to `PATH` so `connectiq`, `monkeyc`, and `monkeydo` are available; see Garmin's [command-line setup](https://developer.garmin.com/connect-iq/reference-guides/monkey-c-command-line-setup/) and [compiler options](https://developer.garmin.com/connect-iq/articles/monkey-c/Compiler_Options.html). [VS Code](https://code.visualstudio.com/) and its Connect IQ extension are optional.
 
-Check for local docs before doing http requests for sdk documentation.  
-`../sdk-docs/`   
-`../sdk-samples/`
+## Project layout
+
+- `source/` — Monkey C application and watch-face code; `MCWF27AView.mc` implements the watch face.
+- `resources/` — settings, strings, layouts, and drawables.
+- `manifest.xml` — app metadata, targets, permissions, and languages.
+- `monkey.jungle` — Connect IQ project and compiler configuration.
 
 ## Build and validate
 
-- In VS Code, use **Monkey C: Build for Device** to build, or **Monkey C: Run Product** to select a device and launch its simulator.
-- For command-line workflows, use the SDK-provided `monkeyc` compiler and `monkeydo` simulator/deployment tools; consult the official Connect IQ documentation for options and platform-specific setup.
-- Build for the intended physical device and simulator target, and review compiler output for errors before treating a build as successful.
-- There is no package manager. Unit tests live in `source/MCWF27ATests.mc` (Toybox.Test) and cover pure formatting, angle-conversion, and month-length logic in `MCWF27AUtil`, `MCWF27AStat`, and `MCWF27AEngine`; they compile fine in normal builds. Run them from the SDK `bin` directory with the simulator open for `vivoactive6`:
+- Start the simulator in a separate PowerShell window and leave it open while running `monkeydo`:
 
-```text
-monkeyc -f monkey.jungle -o bin\mcwf27a-tests.prg -p <sdk>\bin\projectInfo.xml -d vivoactive6 -y <dev-key.der> -t
-monkeydo bin\mcwf27a-tests.prg vivoactive6 /t
+```powershell
+$sdkBin = 'C:\path\to\connectiq-sdk-9.3.1\bin'
+$env:PATH = "$sdkBin;$env:PATH"
+connectiq
 ```
 
-The `/t` flag makes the simulator execute the `(:test)` functions and print a RESULTS summary. Note: shared helper methods are not emitted in unit-test builds, so keep each test self-contained. See the [README](../README.md) for watch installation and user settings.
+From a second PowerShell window at the repository root, set the SDK and developer-key paths, then build and run the test PRG:
+
+```powershell
+$sdkBin = 'C:\path\to\connectiq-sdk-9.3.1\bin'
+$developerKey = 'C:\path\to\developer_key.der'
+$env:PATH = "$sdkBin;$env:PATH"
+
+# Optional normal build for the vivoactive6 target.
+monkeyc -f monkey.jungle -o bin\mcwf27a-vivoactive6.prg -p "$sdkBin\projectInfo.xml" -d vivoactive6 -y $developerKey
+
+# Compile the self-contained Toybox.Test functions and run them in the simulator.
+monkeyc -f monkey.jungle -o bin\mcwf27a-cli-tests.prg -p "$sdkBin\projectInfo.xml" -d vivoactive6 -y $developerKey -t
+monkeydo bin\mcwf27a-cli-tests.prg vivoactive6 /t
+```
+
+Replace the example paths with your SDK and developer key locations; keep the key outside the repository. Review compiler output, then confirm the `RESULTS` summary reports passing tests. The `/t` run requires the simulator and is not headless. After `monkeydo` finishes, close the simulator with its normal window close control; do not terminate it while tests are running.
+
+There is no package manager. Tests in `source/MCWF27ATests.mc` cover 12/24-hour formatting, compass labels and text, compact number formatting, and month lengths including leap-year rules. They do not test angle conversion or drawing output. Test functions are self-contained because shared helper methods are not emitted in unit-test builds.
+
+### Simulator-only rendering checks
+
+`Toybox.Test` cannot assert drawing output. In the simulator, check both face styles in awake and sleep modes and verify 12/24-hour formatting. For Digital Hybrid, inspect the minute-ring placement. Inspect `semiCircleGraph` on widgets at different face positions with zero, partial, and full values; confirm left/right orientation and fill direction remain unchanged.
+
+`manifest.xml` retains `minApiLevel` 6.0.0: Garmin's [compatible-device list](https://developer.garmin.com/connect-iq/compatible-devices/) lists `vivoactive 6` at API level 6.0.
+
+## Install on a vivoactive 6
+
+Build a fresh `.prg` for the physical `vivoactive6` target using the normal build command above. Connect the watch with a USB data cable and copy the signed build to `GARMIN\APPS\GARMINMCWF27A.PRG`; safely eject the watch, then find the face under **Watch Face → Connect IQ**. To update it, replace the existing file with the new build. The app must be signed with a developer key accepted by the watch; see the signing guidance below. The Connect IQ extension can also deploy to a paired device or transfer a build to the simulator.
 
 ## Signing keys
 
@@ -28,10 +56,6 @@ Use a developer key authorized for the target watch. Keep signing keys private a
 
 Keep keys out of project root.  
 `../keys/`
-
-AI tools used in the project include:
-Qwen, Junie, Copilot, Lumo
-
 
 ## Git configuration
 
@@ -64,4 +88,4 @@ Project-specific AI instructions and guidelines are located in:
 
 
 AI tools used in the project include:
-Qwen, Junie, Lumo
+Qwen, Junie, Copilot, Lumo

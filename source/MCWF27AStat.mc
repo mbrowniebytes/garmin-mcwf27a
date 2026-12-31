@@ -29,12 +29,10 @@ class MCWF27AStat {
         dc.setPenWidth(1);
     }
 
-    //! Semi-circle graph oriented to face an angle in degrees (standard math
-    //! convention: 0 at 3 o'clock, increasing COUNTER-clockwise). Internally
-    //! converts to Connect IQ angle convention (0 at 12 o'clock, CW) for
-    //! drawArc. The arc sweeps 180° centered on the facing direction; fraction
-    //! 0..1 shows the filled portion growing from the back of the arc toward
-    //! the facing direction.
+    //! Semi-circle graph centered on the supplied facing angle. The angle is
+    //! normalized to 0°–360° and used directly for the Connect IQ arc endpoints.
+    //! The arc spans 180° (90° on either side of facing); left-side widgets
+    //! reverse the fill direction so values progress consistently.
     static function semiCircleGraph(dc as Dc, cx as Number, cy as Number, r as Number,
             facingAngle as Float, fraction as Float, color as Number, penWidth as Number) as Void {
         if (fraction < 0.0) {
@@ -43,9 +41,7 @@ class MCWF27AStat {
             fraction = 1.0;
         }
 
-        // Convert math angle (0 at 3 o'clock, CCW) to CI angle (0 at 12 o'clock, CW).
-        // Mapping: math 0° (3h) → CI 90°, math 90° (12h) → CI 0°, math 180° (9h) → CI 270°
-        // Formula: ciAngle = (90 - mathAngle) mod 360
+        // Normalize the input angle, then use it directly as the Connect IQ angle.
         if (facingAngle < 0) { facingAngle += 360.0; }
         if (facingAngle >= 360) { facingAngle -= 360.0; }
         var ciFacing = (0.0 + facingAngle).toNumber();
@@ -63,9 +59,9 @@ class MCWF27AStat {
         if (ciEnd < 0) { ciEnd += 360.0; }
         if (ciEnd >= 360) { ciEnd -= 360.0; }
 
-        // Flip fill direction for left-side widgets (ciFacing 90°-270°).
-        // Right widgets fill ciStart→ciEnd (bottom→top visually).
-        // Left widgets fill ciEnd→ciStart to also grow bottom→top.
+        // Reverse fill direction for left-side widgets (ciFacing 90°-270°).
+        // Invert the fraction and swap filled/dim arc styling to keep the
+        // visible fill direction consistent.
         var isLeft = (ciFacing >= 90.0 && ciFacing < 270.0);
         var fillEnd = 0.0;
 

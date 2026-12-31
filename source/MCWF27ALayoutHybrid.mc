@@ -8,6 +8,13 @@ import Toybox.System;
 //! screenshot-inspired minute tick ring and fixed icon data widgets.
 class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
 
+    private var _tickWidth as Number = -1;
+    private var _tickHeight as Number = -1;
+    private var _tickX1 as Array<Number> = [];
+    private var _tickY1 as Array<Number> = [];
+    private var _tickX2 as Array<Number> = [];
+    private var _tickY2 as Array<Number> = [];
+
     function initialize(engine) {
         MCWF27ALayoutBase.initialize(engine);
     }
@@ -30,7 +37,7 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
             return;
         }
 
-        self.drawMinuteTicks(dc, cx, cy, outerR);
+        self.drawMinuteTicks(dc, cx, cy, outerR, w, h);
         self.drawTimeDots(dc, cx, cy, outerR);
 
         // Date is centered and kept at the top; the weekday sits just below it.
@@ -239,22 +246,40 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
     }
 
     //! 60 evenly spaced ticks, with longer marks at five-minute intervals.
-    private function drawMinuteTicks(dc as Dc, cx as Number, cy as Number, outerR as Number) as Void {
-        var twoPi = Math.PI * 2.0;
+    private function drawMinuteTicks(dc as Dc, cx as Number, cy as Number,
+            outerR as Number, w as Number, h as Number) as Void {
+        self.cacheMinuteTickGeometry(w, h, cx, cy, outerR);
         var majorTickColor = self.accent();
         for (var i = 0; i < 60; ++i) {
-            var angle = (i * 1.0 / 60.0) * twoPi - Math.PI / 2.0;
-            var innerR = (i % 5 == 0) ? outerR - 16 : outerR - 8;
-            var x1 = cx + (outerR * Math.cos(angle)).toNumber();
-            var y1 = cy + (outerR * Math.sin(angle)).toNumber();
-            var x2 = cx + (innerR * Math.cos(angle)).toNumber();
-            var y2 = cy + (innerR * Math.sin(angle)).toNumber();
             dc.setColor(i % 5 == 0 ? majorTickColor : MCWF27AStat.COLOR_DIM,
                 Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(i % 5 == 0 ? 3 : 1);
-            dc.drawLine(x1, y1, x2, y2);
+            dc.drawLine(_tickX1[i], _tickY1[i], _tickX2[i], _tickY2[i]);
         }
         dc.setPenWidth(1);
+    }
+
+    private function cacheMinuteTickGeometry(w as Number, h as Number,
+            cx as Number, cy as Number, outerR as Number) as Void {
+        if (_tickWidth == w && _tickHeight == h) {
+            return;
+        }
+
+        _tickX1 = [];
+        _tickY1 = [];
+        _tickX2 = [];
+        _tickY2 = [];
+        var twoPi = Math.PI * 2.0;
+        for (var i = 0; i < 60; ++i) {
+            var angle = (i * 1.0 / 60.0) * twoPi - Math.PI / 2.0;
+            var innerR = (i % 5 == 0) ? outerR - 16 : outerR - 8;
+            _tickX1.add(cx + (outerR * Math.cos(angle)).toNumber());
+            _tickY1.add(cy + (outerR * Math.sin(angle)).toNumber());
+            _tickX2.add(cx + (innerR * Math.cos(angle)).toNumber());
+            _tickY2.add(cy + (innerR * Math.sin(angle)).toNumber());
+        }
+        _tickWidth = w;
+        _tickHeight = h;
     }
 
     //! Live dots mark hour, minute and second on the outer minute ring.

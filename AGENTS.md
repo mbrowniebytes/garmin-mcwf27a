@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Guidance for AI agents and contributors working on this repository.
-never git commit or git push
+Guidance for AI agents and contributors working on this repository.  
+Never git commit or git push
 
 ## Project
 
@@ -9,7 +9,7 @@ Garmin Connect IQ watch face for vivoactive 6, written in Monkey C. The entry po
 
 ## Repository conventions
 
-- Plan before executing and batch related edits. Never git commit or git push.
+- Plan before executing and batch related edits. 
 - Keep one class per file under `source/`; follow the existing `MCWF27A` filename prefix.
 - Use `dc.getWidth()`/`dc.getHeight()` or graphics constants for geometry; don't assume a fixed display size.
 - Put user-visible strings in `resources/strings/`, settings and properties in `resources/settings/`, and images/fonts in `resources/drawables/`.
@@ -29,6 +29,6 @@ Garmin Connect IQ watch face for vivoactive 6, written in Monkey C. The entry po
 
 - Build both `vivoactive6` targets and check compiler output; exercise awake and sleep rendering in the simulator when applicable.
 - There is no package manager. Unit tests live in `source/MCWF27ATests.mc` (Toybox.Test, run via `monkeyc -t` + `monkeydo <prg> <device> /t`; see `doc/development.md`). Keep test functions self-contained: helper methods are not emitted in unit-test builds. If the SDK or signing key is unavailable, report that rather than claiming a build passed.
-- Keep new user-facing strings localized at least in English and update the README when user behavior or development steps change.
-- See the [README](README.md) for user settings and installation, and the [development guide](doc/development.md) for development and build guidance.
+- Keep new user-facing strings localized at least in English; update the README's app overview for significant user-visible changes and the [development guide](doc/development.md) for development/build changes.
+- See the [README](README.md) for a brief app overview and the [development guide](doc/development.md) for SDK setup, builds, tests, and device installation.
 - Do not commit machine-specific SDK or Java paths, or developer keys.
