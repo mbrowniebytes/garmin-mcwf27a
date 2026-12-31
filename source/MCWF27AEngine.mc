@@ -169,7 +169,7 @@ class MCWF27AEngine {
 
     //! Current stress score (approx. 0..100), or null if not supported.
     function stress() as Number or Null {
-        if (_stress == null) {
+        if (_stress == null && !_failed) {
             info();
         }
         return _stress >= 0 ? _stress : null;
@@ -177,7 +177,7 @@ class MCWF27AEngine {
 
     //! Current respiration rate (breaths/min), or null if not supported.
     function respiration() as Number or Null {
-        if (_respiration == null) {
+        if (_respiration == null && !_failed) {
             info();
         }
         // No Number.round() in Monkey C: add a half then truncate.
