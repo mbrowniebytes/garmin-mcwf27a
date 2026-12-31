@@ -1,6 +1,7 @@
 # AGENTS.md
 
 Guidance for AI agents and contributors working on this repository.
+never git commit or git push
 
 ## Project
 
@@ -27,7 +28,7 @@ Garmin Connect IQ watch face for vivoactive 6, written in Monkey C. The entry po
 ## Validation and development
 
 - Build both `vivoactive6` targets and check compiler output; exercise awake and sleep rendering in the simulator when applicable.
-- There is no package manager or configured unit-test suite. If the SDK or signing key is unavailable, report that rather than claiming a build passed.
+- There is no package manager. Unit tests live in `source/MCWF27ATests.mc` (Toybox.Test, run via `monkeyc -t` + `monkeydo <prg> <device> /t`; see `doc/development.md`). Keep test functions self-contained: helper methods are not emitted in unit-test builds. If the SDK or signing key is unavailable, report that rather than claiming a build passed.
 - Keep new user-facing strings localized at least in English and update the README when user behavior or development steps change.
 - See the [README](README.md) for user settings and installation, and the [development guide](doc/development.md) for development and build guidance.
 - Do not commit machine-specific SDK or Java paths, or developer keys.

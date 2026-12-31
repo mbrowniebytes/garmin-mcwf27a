@@ -1,4 +1,3 @@
-import Toybox.Application;
 import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -6,54 +5,15 @@ import Toybox.Math;
 import Toybox.System;
 
 //! Layout 2 - "Digital hybrid": a compact split digital time with a
-//! screenshot-inspired minute tick ring and data widgets around the dial.
-//! Metrics use the "DataColor" setting; major minute ticks use "AccentColor".
+//! screenshot-inspired minute tick ring and fixed icon data widgets.
 class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
-
-    hidden var _showAll = true;
-    hidden var _showStepsBat = false;
-    hidden var _showHeartStress = false;
-    hidden var _showBodyBat = false;
-    hidden var _showCompass = false;
 
     function initialize(engine) {
         MCWF27ALayoutBase.initialize(engine);
-        self.refreshDataConfig();
-    }
-
-    //! Read the "Data" setting and cache which metrics to show.
-    private function refreshDataConfig() as Void {
-        var dataSetting = Application.Properties.getValue("Data");
-        _showAll = (dataSetting instanceof Lang.Number) ? dataSetting == 0 : true;
-        _showStepsBat = (dataSetting instanceof Lang.Number) ? dataSetting == 1 : false;
-        _showHeartStress = (dataSetting instanceof Lang.Number) ? dataSetting == 2 : false;
-        _showBodyBat = (dataSetting instanceof Lang.Number) ? dataSetting == 3 : false;
-        _showCompass = (dataSetting instanceof Lang.Number) ? dataSetting == 4 : false;
-    }
-
-    //! Should this metric kind be shown given the current Data setting?
-    private function shouldShow(kind as String) as Boolean {
-        if (_showAll) {
-            return true;
-        }
-        if (_showStepsBat) {
-            return "steps".equals(kind) || "battery".equals(kind);
-        }
-        if (_showHeartStress) {
-            return "heart".equals(kind) || "stress".equals(kind);
-        }
-        if (_showBodyBat) {
-            return "body".equals(kind);
-        }
-        if (_showCompass) {
-            return "compass".equals(kind);
-        }
-        return false;
     }
 
     function draw(dc as Dc, sleepMode as Boolean) as Void {
         self.clearHotspots();
-        self.refreshDataConfig(); // re-read on each update so settings changes apply
 
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -89,132 +49,199 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
         dc.drawText(cx, cy - (115 * scale).toNumber(), timeFont, hourText, Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(self.minuteColor(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, cy - (15 * scale).toNumber(), timeFont, minuteText, Graphics.TEXT_JUSTIFY_CENTER);
+    }
 
-        // Widget ring: placed inside the minute ring, close to it, and never
-        // crossing the outer tick circle.
+    function positionComplicationSlots(dc as Dc,
+            drawables as Array<MCWF27AComplicationDrawable or Null>) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var minDimension = w < h ? w : h;
+        var cx = w / 2;
+        var cy = h / 2;
+        var outerR = (minDimension / 2).toNumber() - 3;
+        var scale = minDimension * 1.0 / 390.0;
         var widgetR = (outerR * 0.74).toNumber();
-        var widgetSize = (60 * scale).toNumber(); // increased for larger widgets
-        var widgetH = (62 * scale).toNumber();
+        var slotWidth = (60 * scale).toNumber();
+        var slotHeight = (62 * scale).toNumber();
+        self.positionComplication(drawables[0] as MCWF27AComplicationDrawable?,
+            self.widgetX(cx, widgetR, 220.0), self.widgetY(cy, widgetR, 220.0), slotWidth, slotHeight);
+        self.positionComplication(drawables[1] as MCWF27AComplicationDrawable?,
+            self.widgetX(cx, widgetR, 185.0), self.widgetY(cy, widgetR, 185.0), slotWidth, slotHeight);
+        self.positionComplication(drawables[2] as MCWF27AComplicationDrawable?,
+            self.widgetX(cx, widgetR, 320.0), self.widgetY(cy, widgetR, 320.0), slotWidth, slotHeight);
+        self.positionComplication(drawables[3] as MCWF27AComplicationDrawable?,
+            self.widgetX(cx, widgetR, 357.0), self.widgetY(cy, widgetR, 357.0), slotWidth, slotHeight);
+        self.positionComplication(drawables[4] as MCWF27AComplicationDrawable?,
+            self.widgetX(cx, widgetR, 145.0), self.widgetY(cy, widgetR, 145.0), slotWidth, slotHeight);
+        self.positionComplication(drawables[5] as MCWF27AComplicationDrawable?,
+            self.widgetX(cx, widgetR, 35.0), self.widgetY(cy, widgetR, 35.0), slotWidth, slotHeight);
+    }
 
-        var steps = _engine.steps();
-        var goal = _engine.stepGoal();
-        var stepsFraction = (goal != null && goal > 0) ? steps * 1.0 / goal : 0.0;
-        var stepsX = cx + (widgetR * Math.cos(220.0 * Math.PI / 180.0)).toNumber();
-        stepsX += 0;
-        var stepsY = cy + (widgetR * Math.sin(220.0 * Math.PI / 180.0)).toNumber();
-        stepsY -= 0;
-        var stepsVal = (steps != null) ? self.shortNum(steps) : "-";
-        var stepsAngle = Math.atan2(cy - stepsY, stepsX - cx) * 180.0 / Math.PI;
-        if (self.shouldShow("steps")) {
-            self.drawWidget(dc, stepsX, stepsY, "steps", stepsVal,
-                self.data(), stepsFraction);
-            // Semi-circle graph facing outward from watch center
-            MCWF27AStat.semiCircleGraph(dc, stepsX, stepsY + 5, (widgetSize * 0.7).toNumber(),
-                stepsAngle, stepsFraction, self.data(), 2);
-            self.addHotspot(stepsX - widgetSize / 2, stepsY - widgetH / 2, widgetSize, widgetH,
-                new Complications.Id(Complications.COMPLICATION_TYPE_STEPS));
+    function drawConfiguredComplications(dc as Dc,
+            drawables as Array<MCWF27AComplicationDrawable or Null>,
+            complicationIds as Array<Complications.Id>, dataColor as Number,
+            sleepMode as Boolean) as Void {
+        if (sleepMode) {
+            return;
+        }
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var minDimension = w < h ? w : h;
+        var cx = w / 2;
+        var cy = h / 2;
+        var outerR = (minDimension / 2).toNumber() - 3;
+        var scale = minDimension * 1.0 / 390.0;
+        var widgetR = (outerR * 0.74).toNumber();
+        var slotWidth = (60 * scale).toNumber();
+        var slotHeight = (62 * scale).toNumber();
+        self.drawConfiguredWidget(dc, drawables[0] as MCWF27AComplicationDrawable?,
+            complicationIds[0] as Complications.Id?, cx, cy, self.widgetX(cx, widgetR, 220.0),
+            self.widgetY(cy, widgetR, 220.0), slotWidth, slotHeight, dataColor,
+            scale);
+        self.drawConfiguredWidget(dc, drawables[1] as MCWF27AComplicationDrawable?,
+            complicationIds[1] as Complications.Id?, cx, cy, self.widgetX(cx, widgetR, 185.0),
+            self.widgetY(cy, widgetR, 185.0), slotWidth, slotHeight, dataColor,
+            scale);
+        self.drawConfiguredWidget(dc, drawables[2] as MCWF27AComplicationDrawable?,
+            complicationIds[2] as Complications.Id?, cx, cy, self.widgetX(cx, widgetR, 320.0),
+            self.widgetY(cy, widgetR, 320.0), slotWidth, slotHeight, dataColor,
+            scale);
+        self.drawConfiguredWidget(dc, drawables[3] as MCWF27AComplicationDrawable?,
+            complicationIds[3] as Complications.Id?, cx, cy, self.widgetX(cx, widgetR, 357.0),
+            self.widgetY(cy, widgetR, 357.0), slotWidth, slotHeight, dataColor,
+            scale);
+        self.drawConfiguredWidget(dc, drawables[4] as MCWF27AComplicationDrawable?,
+            complicationIds[4] as Complications.Id?, cx, cy, self.widgetX(cx, widgetR, 145.0),
+            self.widgetY(cy, widgetR, 145.0), slotWidth, slotHeight, dataColor,
+            scale);
+        self.drawConfiguredWidget(dc, drawables[5] as MCWF27AComplicationDrawable?,
+            complicationIds[5] as Complications.Id?, cx, cy, self.widgetX(cx, widgetR, 35.0),
+            self.widgetY(cy, widgetR, 35.0), slotWidth, slotHeight, dataColor,
+            scale);
+        self.drawCompass(dc, cx, cy, outerR, scale, dataColor);
+    }
+
+    private function drawConfiguredWidget(dc as Dc,
+            drawable as MCWF27AComplicationDrawable or Null,
+            complicationId as Complications.Id or Null,
+            cx as Number, cy as Number, x as Number, y as Number,
+            width as Number, height as Number, dataColor as Number,
+            scale as Float) as Void {
+        self.positionComplication(drawable, x, y, width, height);
+        if (drawable == null || complicationId == null) {
+            return;
         }
 
-        var batt = _engine.batteryPct();
-        var battColor = batt <= 15 ? Graphics.COLOR_RED : self.data();
-        var battX = cx + (widgetR * Math.cos(320.0 * Math.PI / 180.0)).toNumber();
-        battX -= 0;
-        var battY = cy + (widgetR * Math.sin(320.0 * Math.PI / 180.0)).toNumber();
-        battY -= 0;
-        var battAngle = Math.atan2(cy - battY, battX - cx) * 180.0 / Math.PI;
-        if (self.shouldShow("battery")) {
-            self.drawWidget(dc, battX, battY, "battery", batt + "%",
-                battColor, batt / 100.0);
-            // Semi-circle graph facing outward from watch center
-            MCWF27AStat.semiCircleGraph(dc, battX, battY + 5, (widgetSize * 0.7).toNumber(),
-                battAngle, batt / 100.0, battColor, 2);
-            self.addHotspot(battX - widgetSize / 2, battY - widgetH / 2, widgetSize, widgetH,
-                new Complications.Id(Complications.COMPLICATION_TYPE_BATTERY));
+        var complication = Complications.getComplication(complicationId as Complications.Id);
+        var type = complication.getType();
+        var fraction = 0.0;
+        var color = dataColor;
+        var value = "-";
+        if (type == Complications.COMPLICATION_TYPE_STEPS) {
+            var steps = _engine.steps();
+            var goal = _engine.stepGoal();
+            if (steps != null) {
+                value = MCWF27AUtil.shortNum(steps);
+            }
+            if (steps != null && goal != null && goal > 0) {
+                fraction = steps * 1.0 / goal;
+            }
+        } else if (type == Complications.COMPLICATION_TYPE_HEART_RATE) {
+            var heartRate = _engine.heartRate();
+            if (heartRate != null) {
+                fraction = (heartRate - 40) * 1.0 / 140.0;
+                value = heartRate.toString();
+            }
+            y += 4;
+        } else if (type == Complications.COMPLICATION_TYPE_BATTERY) {
+            var battery = _engine.batteryPct();
+            fraction = battery / 100.0;
+            value = battery.toString() + "%";
+            if (battery <= 15) {
+                color = Graphics.COLOR_RED;
+            }
+        } else if (type == Complications.COMPLICATION_TYPE_STRESS) {
+            var stress = _engine.stress();
+            if (stress != null) {
+                fraction = stress / 100.0;
+                value = stress.toString();
+            }
+        } else if (type == Complications.COMPLICATION_TYPE_BODY_BATTERY) {
+            var bodyBattery = _engine.bodyBattery();
+            if (bodyBattery != null) {
+                fraction = bodyBattery / 100.0;
+                value = bodyBattery.toString() + "%";
+            }
+        } else if (type == Complications.COMPLICATION_TYPE_RESPIRATION_RATE) {
+            var respiration = _engine.respiration();
+            if (respiration != null) {
+                fraction = respiration / 30.0;
+                value = respiration.toString();
+            }
+        } else {
+            self.drawComplication(dc, drawable, x, y, width, height, dataColor, complicationId);
+            return;
         }
 
-        var hr = _engine.heartRate();
-        var hrX = cx + (widgetR * Math.cos(185.0 * Math.PI / 180.0)).toNumber();
-        hrX += 0;
-        var hrY = cy + (widgetR * Math.sin(185.0 * Math.PI / 180.0)).toNumber();
-        hrY -= 0;
-        var hrVal = (hr != null) ? hr.toString() : "-";
-        var hrFraction = (hr != null) ? (hr - 40) * 1.0 / 140 : 0.0;
-        var hrAngle = Math.atan2(cy - hrY, hrX - cx) * 180.0 / Math.PI;
-        if (self.shouldShow("heart")) {
-            self.drawWidget(dc, hrX, hrY, "heart", hrVal, self.data(), hrFraction);
-            // Semi-circle graph facing outward from watch center
-            MCWF27AStat.semiCircleGraph(dc, hrX, hrY + 10, (widgetSize * 0.7).toNumber(),
-                hrAngle, hrFraction, self.data(), 2);
-            self.addHotspot(hrX - widgetSize / 2, hrY - widgetH / 2, widgetSize, widgetH,
-                new Complications.Id(Complications.COMPLICATION_TYPE_HEART_RATE));
-        }
+        self.drawMetricIcon(dc, cx, cy, x, y, type, fraction, value, color, scale);
+        self.addHotspot(x - width / 2, y - height / 2, width, height, complicationId);
+    }
 
-        var st = _engine.stress();
-        var stX = cx + (widgetR * Math.cos(357.0 * Math.PI / 180.0)).toNumber();
-        stX -= 0;
-        var stY = cy + (widgetR * Math.sin(357.0 * Math.PI / 180.0)).toNumber();
-        stY -= 0;
-        var stVal = (st != null) ? st + "" : "-";
-        var stFraction = (st != null) ? st / 100.0 : 0.0;
-        var stAngle = Math.atan2(cy - stY, stX - cx) * 180.0 / Math.PI;
-        if (self.shouldShow("stress")) {
-            self.drawWidget(dc, stX, stY, "stress", stVal, self.data(), stFraction);
-            // Semi-circle graph facing outward from watch center
-            MCWF27AStat.semiCircleGraph(dc, stX, stY + 5, (widgetSize * 0.7).toNumber(),
-                stAngle, stFraction, self.data(), 2);
-            self.addHotspot(stX - widgetSize / 2, stY - widgetH / 2, widgetSize, widgetH,
-                new Complications.Id(Complications.COMPLICATION_TYPE_STRESS));
-        }
+    private function drawCompass(dc as Dc, cx as Number, cy as Number,
+            outerR as Number, scale as Float, dataColor as Number) as Void {
+        var compassY = cy + outerR - (62 * scale).toNumber();
+        var iconSize = (20 * scale).toNumber();
+        MCWF27AIcons.compass(dc, cx - iconSize / 2, compassY - (18 * scale).toNumber(),
+            iconSize, dataColor);
 
-        var bb = _engine.bodyBattery();
-        var bbX = cx + (widgetR * Math.cos(145.0 * Math.PI / 180.0)).toNumber();
-        bbX += 0;
-        var bbY = cy + (widgetR * Math.sin(145.0 * Math.PI / 180.0)).toNumber();
-        bbY -= 0;
-        var bbVal = (bb != null) ? bb + "%" : "-";
-        var bbFraction = (bb != null) ? bb / 100.0 : 0.0;
-        var bbAngle = Math.atan2(cy - bbY, bbX - cx) * 180.0 / Math.PI;
-        if (self.shouldShow("body")) {
-            self.drawWidget(dc, bbX, bbY, "body", bbVal, self.data(), bbFraction);
-            // Semi-circle graph facing outward from watch center
-            MCWF27AStat.semiCircleGraph(dc, bbX, bbY + 5, (widgetSize * 0.7).toNumber(),
-                bbAngle, bbFraction, self.data(), 2);
-            self.addHotspot(bbX - widgetSize / 2, bbY - widgetH / 2, widgetSize, widgetH,
-                new Complications.Id(Complications.COMPLICATION_TYPE_BODY_BATTERY));
-        }
+        var headingText = MCWF27AUtil.headingText(_engine.heading());
+        dc.setColor(dataColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, compassY + (5 * scale).toNumber(), Graphics.FONT_XTINY,
+            headingText, Graphics.TEXT_JUSTIFY_CENTER);
+    }
 
-        var rr = _engine.respiration();
-        var rrX = cx + (widgetR * Math.cos(35.0 * Math.PI / 180.0)).toNumber();
-        rrX -= 0;
-        var rrY = cy + (widgetR * Math.sin(35.0 * Math.PI / 180.0)).toNumber();
-        rrY -= 0;
-        var rrVal = (rr != null) ? rr.toString() : "-";
-        var rrFraction = (rr != null) ? rr / 30.0 : 0.0;
-        var rrAngle = Math.atan2(cy - rrY, rrX - cx) * 180.0 / Math.PI;
-        if (self.shouldShow("resp")) {
-            self.drawWidget(dc, rrX, rrY, "resp", rrVal, self.data(), rrFraction);
-            // Semi-circle graph facing outward from watch center
-            MCWF27AStat.semiCircleGraph(dc, rrX, rrY + 5, (widgetSize * 0.7).toNumber(),
-                rrAngle, rrFraction, self.data(), 2);
-        }
+    private function drawMetricIcon(dc as Dc, cx as Number, cy as Number,
+            x as Number, y as Number, type as Complications.Type, fraction as Float,
+            value as String, color as Number, scale as Float) as Void {
+        var facingAngle = Math.atan2(cy - y, x - cx) * 180.0 / Math.PI;
+        var widgetSize = (60 * scale).toNumber();
+        MCWF27AStat.semiCircleGraph(dc, x, y + (5 * scale).toNumber(),
+            (widgetSize * 0.7).toNumber(), facingAngle, fraction, color, 2);
 
-        var heading = _engine.heading();
-        var compassY = cy + (outerR - widgetSize).toNumber();
-        compassY -= 3;
-        var headingVal = (heading != null) ? heading.toString() : "-";
-        var headingFraction = (heading != null) ? heading / 360.0 : 0.0;
-        if (self.shouldShow("compass")) {
-            self.drawWidget(dc, cx, compassY, "compass", headingVal, self.data(), headingFraction);
-            // Circle graph around compass widget
-            // MCWF27AStat.circleGraph(dc, cx, compassY + 5, (widgetSize * 0.7).toNumber(),
-            //     headingFraction, self.primary(), 2);
+        var iconSize = (22 * scale).toNumber();
+        var iconX = x - iconSize / 2;
+        var iconY = y - (18 * scale).toNumber();
+        var pct = (fraction * 100.0).toNumber();
+        if (type == Complications.COMPLICATION_TYPE_STEPS) {
+            MCWF27AIcons.steps(dc, iconX, iconY, iconSize, color);
+        } else if (type == Complications.COMPLICATION_TYPE_HEART_RATE) {
+            MCWF27AIcons.heart(dc, iconX, iconY, iconSize, color);
+        } else if (type == Complications.COMPLICATION_TYPE_BATTERY) {
+            MCWF27AIcons.battery(dc, iconX, iconY, iconSize, color, pct);
+        } else if (type == Complications.COMPLICATION_TYPE_STRESS) {
+            MCWF27AIcons.stress(dc, iconX, iconY, iconSize, color);
+        } else if (type == Complications.COMPLICATION_TYPE_BODY_BATTERY) {
+            MCWF27AIcons.bodyBattery(dc, iconX, iconY, iconSize, color, pct);
+        } else if (type == Complications.COMPLICATION_TYPE_RESPIRATION_RATE) {
+            MCWF27AIcons.respiration(dc, iconX, iconY, iconSize, color);
         }
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y + (10 * scale).toNumber(), Graphics.FONT_XTINY, value,
+            Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function widgetX(cx as Number, radius as Number, angle as Float) as Number {
+        return cx + (radius * Math.cos(angle * Math.PI / 180.0)).toNumber();
+    }
+
+    private function widgetY(cy as Number, radius as Number, angle as Float) as Number {
+        return cy + (radius * Math.sin(angle * Math.PI / 180.0)).toNumber();
     }
 
     //! 60 evenly spaced ticks, with longer marks at five-minute intervals.
     private function drawMinuteTicks(dc as Dc, cx as Number, cy as Number, outerR as Number) as Void {
         var twoPi = Math.PI * 2.0;
-        var majorTickColor = self.accentColor();
+        var majorTickColor = self.accent();
         for (var i = 0; i < 60; ++i) {
             var angle = (i * 1.0 / 60.0) * twoPi - Math.PI / 2.0;
             var innerR = (i % 5 == 0) ? outerR - 16 : outerR - 8;
@@ -249,26 +276,9 @@ class MCWF27ALayoutHybrid extends MCWF27ALayoutBase {
             cy + (dotR * Math.sin(hourAngle)).toNumber(), 7);
 
         var secondAngle = (clock.sec * 1.0 / 60.0) * twoPi - Math.PI / 2.0;
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(self.accent(), Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(cx + (dotR * Math.cos(secondAngle)).toNumber(),
             cy + (dotR * Math.sin(secondAngle)).toNumber(), 5);
     }
 
-    //! Icon and value for one perimeter widget.
-    private function drawWidget(dc as Dc, x as Number, y as Number, kind as String,
-            value as String, color as Number, fraction as Float) as Void {
-        var iconSize = 22;
-        var pct = (fraction * 100.0).toNumber();
-        self.drawIcon(dc, kind, x - iconSize / 2, y - 18, iconSize, color, pct);
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y + 10, Graphics.FONT_XTINY, value,
-            Graphics.TEXT_JUSTIFY_CENTER);
-    }
-
-    private function shortNum(v as Number) as String {
-        if (v >= 10000) {
-            return (v * 1.0 / 1000).format("%.1f") + "k";
-        }
-        return v.toString();
-    }
 }

@@ -13,7 +13,14 @@ Check for local docs before doing http requests for sdk documentation.
 - In VS Code, use **Monkey C: Build for Device** to build, or **Monkey C: Run Product** to select a device and launch its simulator.
 - For command-line workflows, use the SDK-provided `monkeyc` compiler and `monkeydo` simulator/deployment tools; consult the official Connect IQ documentation for options and platform-specific setup.
 - Build for the intended physical device and simulator target, and review compiler output for errors before treating a build as successful.
-- There is no package manager or configured unit-test suite. See the [README](../README.md) for watch installation and user settings.
+- There is no package manager. Unit tests live in `source/MCWF27ATests.mc` (Toybox.Test) and cover pure formatting, angle-conversion, and month-length logic in `MCWF27AUtil`, `MCWF27AStat`, and `MCWF27AEngine`; they compile fine in normal builds. Run them from the SDK `bin` directory with the simulator open for `vivoactive6`:
+
+```text
+monkeyc -f monkey.jungle -o bin\mcwf27a-tests.prg -p <sdk>\bin\projectInfo.xml -d vivoactive6 -y <dev-key.der> -t
+monkeydo bin\mcwf27a-tests.prg vivoactive6 /t
+```
+
+The `/t` flag makes the simulator execute the `(:test)` functions and print a RESULTS summary. Note: shared helper methods are not emitted in unit-test builds, so keep each test self-contained. See the [README](../README.md) for watch installation and user settings.
 
 ## Signing keys
 
